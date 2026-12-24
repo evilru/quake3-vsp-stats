@@ -21,6 +21,8 @@ trap 'exit 130' INT TERM
 mkdir "$T/php" "$T/tmp"
 printf 'mysqli.default_socket=%s\n' "$T/sock" > "$T/php/vsp-test-db.ini"
 printf '[client]\nsocket=%s\nuser=root\npassword=secretPassword\n' "$T/sock" > "$T/my.cnf"
+# Xdebug (devcontainer) prints to stderr when no debugger listens; the checks count any output as a finding
+export XDEBUG_MODE=off
 export MYSQL_HOME="$T" PHP_INI_SCAN_DIR="${PHP_INI_SCAN_DIR-}:$T/php" VSP_TEST_DB="$T/sock"
 
 fail() { echo "with-test-db: $1" >&2; grep -iE "error|warn|fail" "$T/log" | head -n 20 >&2; exit 2; }
