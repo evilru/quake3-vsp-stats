@@ -332,7 +332,7 @@ class VSPParserQ3A
       !strcmp($this->config["gametype"], "xp") &&
       $this->config["xp_version"] == 103
     ) {
-      require "xp103_compat.inc.php";
+      require_once "xp103_compat.inc.php";
       $this->logFilePath = repair_xp_logfile(
         $this->logFilePath,
         $this->config["savestate"] == 1
