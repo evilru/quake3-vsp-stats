@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# Run a command against a throwaway MariaDB (own data directory and socket, no TCP port, no root needed) and delete it
+# afterwards. The checks drop the database `vsp`; this way they never touch a real one and can run in parallel.
+# Usage: scripts/with-test-db <command> [args...]   (`mysql` and PHP's "localhost" both reach the throwaway server)
+set -euo pipefail
+[ $# -gt 0 ] || { echo "Usage: with-test-db <command> [args...]" >&2; exit 2; }
+PATH="$PATH:/usr/sbin"
+for c in mariadb-install-db mariadbd mysql mysqladmin php; do
+  command -v "$c" >/dev/null || { echo "with-test-db: $c not found (install mariadb-server)" >&2; exit 2; }
+done
+
+T=$(mktemp -d /tmp/vsp-db.XXXXXX)
+pid=
+cleanup() {
+  [ -z "$pid" ] || { kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true; }
+  rm -rf "$T"
+}
+trap cleanup EXIT
+trap 'exit 130' INT TERM
+
+mkdir "$T/php" "$T/tmp"
+printf 'mysqli.default_socket=%s\n' "$T/sock" > "$T/php/vsp-test-db.ini"
+printf '[client]\nsocket=%s\nuser=root\npassword=secretPassword\n' "$T/sock" > "$T/my.cnf"
+export MYSQL_HOME="$T" PHP_INI_SCAN_DIR="${PHP_INI_SCAN_DIR-}:$T/php" VSP_TEST_DB="$T/sock"
+
+fail() { echo "with-test-db: $1" >&2; grep -iE "error|warn|fail" "$T/log" | head -n 20 >&2; exit 2; }
+user=$(id -un)
+# own tmpdir: servers bootstrapping at the same time collide on temporary table names in /tmp
+mariadb-install-db --no-defaults --user="$user" --datadir="$T/data" --tmpdir="$T/tmp" --auth-root-authentication-method=normal \
+  --skip-test-db >"$T/log" 2>&1 || fail "mariadb-install-db failed"
+mariadbd --no-defaults --user="$user" --datadir="$T/data" --tmpdir="$T/tmp" --socket="$T/sock" --pid-file="$T/pid" --skip-networking \
+  >>"$T/log" 2>&1 </dev/null &
+pid=$!
+for _ in $(seq 150); do
+  mysqladmin --no-defaults --socket="$T/sock" --user=root ping >/dev/null 2>&1 && break
+  kill -0 "$pid" 2>/dev/null || fail "server did not start"
+  sleep 0.2
+done
+mysql --no-defaults --socket="$T/sock" --user=root \
+  -e "SET PASSWORD FOR 'root'@'localhost' = PASSWORD('secretPassword'); CREATE DATABASE vsp" || fail "setup failed"
+
+# Never continue if the plain client reaches another server: the command is about to drop databases.
+[ "$(mysql -N -e 'SELECT @@socket')" = "$T/sock" ] || fail "mysql does not reach the throwaway server (check ~/.my.cnf)"
+[ "$(php -r 'echo (new mysqli("localhost", "root", "secretPassword"))->query("SELECT @@socket")->fetch_row()[0];')" = "$T/sock" ] \
+  || fail "PHP does not reach the throwaway server"
+
+"$@"
