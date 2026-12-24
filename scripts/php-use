@@ -2,7 +2,10 @@
 # Switch the `php` command: php-use 7.4|8.5
 set -e
 case "${1:-}" in
-  7.4|8.5) ln -sf "/usr/bin/php$1" /usr/local/bin/php ;;
+  7.4|8.5)
+    # without the distro package (e.g. docker php images) the link would replace the real binary
+    [ -x "/usr/bin/php$1" ] || { echo "php-use: /usr/bin/php$1 not found" >&2; exit 1; }
+    ln -sf "/usr/bin/php$1" /usr/local/bin/php ;;
   *) echo "Usage: php-use 7.4|8.5" >&2; exit 1 ;;
 esac
 php -v | head -1
