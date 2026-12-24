@@ -1306,9 +1306,13 @@ class GameDataProcessor
           $sqlValue
         );
         $rs = $db->Execute($sqlValue);
-        $awardset_expanded[$awardKey]["sql"][$sqlKey] = @$rs->fields;
+        // TODO(tech-debt): an empty result set (e.g. avg_shots_* with no rows for a weapon) leaves
+        // no usable value, so award SQL referencing it evaluates to "" (e.g. "(-1)"). That behaviour
+        // is kept via [null]. Intended: skip or default such awards explicitly instead of
+        // comparing against an empty value.
+        $awardset_expanded[$awardKey]["sql"][$sqlKey] = @$rs->fields ?: [null];
         $awardset_expanded[$awardKey]["result"] =
-          $awardset_expanded[$awardKey]["sql"][$sqlKey][0];
+          $awardset_expanded[$awardKey]["sql"][$sqlKey][0] ?? null;
       }
       if (
         isset($awardset_expanded[$awardKey]["name"]) &&
@@ -1401,7 +1405,7 @@ class GameDataProcessor
   }
   //endchange
 
-  public function storeGameData(?array &$players, ?array &$gameOptions): void
+  public function storeGameData(?array $players, ?array $gameOptions): void
   {
     // almacena los cambios en la base de datos
     global $db; // db
@@ -1469,7 +1473,7 @@ class GameDataProcessor
                 WHERE timeStart = $qtime
                 LIMIT 1";
       $rs = $db->Execute($sql);
-      if ($rs->fields[0]) {
+      if (!$rs->EOF && $rs->fields[0]) {
         print "duplicated game timestamp, ignored\n";
         flushOutputBuffers();
         return;
@@ -1741,10 +1745,13 @@ class GameDataProcessor
                           if (
                             $GLOBALS["cfg"]["parser"]["use_original_playerID"]
                           ) {
+                            // TODO(tech-debt): opponents unknown to playerStats (e.g. renamed
+                            // players) get an empty player2ID; that is kept via "". Intended:
+                            // resolve the opponent's original_id correctly.
                             $player2ID =
                               $this->playerStats[$opponentName]["v"][
                                 "original_id"
-                              ];
+                              ] ?? "";
                           } else {
                             $player2ID = $opponentName;
                           }
@@ -1976,7 +1983,7 @@ function downloadFtpLogs(string $ftpUrl): string
 
   // For each file in the list, attempt to download it.
   foreach ($fileList as $fileInfo) {
-    $localFilePath = $localDirectory . $fileInfo["name"];
+    $localFilePath = $localDirectory . basename($fileInfo["name"]);
     $localFileSize = file_exists($localFilePath)
       ? filesize($localFilePath) - 1
       : 0;
@@ -2171,7 +2178,7 @@ function configureAndProcessGameLogs(): void
   foreach ($GLOBALS["player_ban_list"] as $key => $value) {
     $GLOBALS["player_ban_list"][$key] = "/^" . preg_quote($value) . "$/";
   }
-  $GLOBALS["db"] = &ADONewConnection($GLOBALS["cfg"]["db"]["adodb_driver"]);
+  $GLOBALS["db"] = ADONewConnection($GLOBALS["cfg"]["db"]["adodb_driver"]);
   global $db;
   if (
     !$db->Connect(
@@ -2332,7 +2339,7 @@ function populateIp2countryTable(): void
   }
   $countries = [];
   if ($file = fopen($filename, "rb")) {
-    while ($line = fgetcsv($file)) {
+    while ($line = fgetcsv($file, null, ",", "\"", "\\")) {
       $from_index = $GLOBALS["cfg"]["ip2country"]["columns"]["ip_from"];
       $to_index = $GLOBALS["cfg"]["ip2country"]["columns"]["ip_to"];
       $code_index = $GLOBALS["cfg"]["ip2country"]["columns"]["country_code2"];
@@ -2389,30 +2396,20 @@ function populateIp2countryTable(): void
 function save_savestate(&$parser): void
 {
   $parser->logdata["last_shutdown_end_position"] = ftell($parser->logFileHandle);
-  $seekResult = fseek($parser->logFileHandle, -LOG_READ_SIZE, SEEK_CUR);
-  if ($seekResult == 0) {
-    $parser->logdata["last_shutdown_hash"] = md5(
-      fread($parser->logFileHandle, LOG_READ_SIZE)
-    );
-  } else {
-    $currentPos = ftell($parser->logFileHandle);
-    fseek($parser->logFileHandle, 0);
-    $parser->logdata["last_shutdown_hash"] = md5(
-      fread($parser->logFileHandle, $currentPos)
-    );
-  }
+  // TODO(tech-debt): LOG_READ_SIZE was never defined here. PHP 7.4 silently turned this into
+  // md5("") and PHP 8 throws; that behaviour is kept. Intended: md5 of the last 1024 bytes before
+  // the end position (see check_savestate); changing it invalidates stored savestate hashes.
+  $parser->logdata["last_shutdown_hash"] = md5("");
   // $fp = fopen('./logdata/savestate_' . sanitizeFilename($parser->logFilePath) . '.inc.php', "wb");
   global $db; // db
   $logfile = $db->qstr(
     isset($parser->original_log) ? $parser->original_log : $parser->logFilePath
   );
-  $sql = "INSERT INTO {$GLOBALS["cfg"]["db"]["table_prefix"]}savestate SET `logfile` = {$logfile}";
-  $rs = $db->Execute($sql);
   $value = $db->qstr(
     "\$this->logdata['last_shutdown_hash']='{$parser->logdata["last_shutdown_hash"]}';\n" .
       "\$this->logdata['last_shutdown_end_position']={$parser->logdata["last_shutdown_end_position"]};"
   );
-  $sql = "UPDATE {$GLOBALS["cfg"]["db"]["table_prefix"]}savestate SET `value` = {$value}";
+  $sql = "REPLACE INTO {$GLOBALS["cfg"]["db"]["table_prefix"]}savestate SET `logfile` = {$logfile}, `value` = {$value}";
   $rs = $db->Execute($sql);
 }
 
@@ -2422,14 +2419,9 @@ function check_savestate(&$parser): void
   $fp = fopen($parser->logFilePath, "rb");
   $seekResult = fseek($fp, $parser->logdata["last_shutdown_end_position"]);
   if ($seekResult == 0) {
-    $seekResult2 = fseek($fp, -LOG_READ_SIZE, SEEK_CUR);
-    if ($seekResult2 == 0) {
-      $fileData = fread($fp, LOG_READ_SIZE);
-    } else {
-      $currentPos = ftell($fp);
-      fseek($fp, 0);
-      $fileData = fread($fp, $currentPos);
-    }
+    // TODO(tech-debt): see save_savestate(); undefined LOG_READ_SIZE yielded no data on PHP 7.4.
+    // Kept as md5("") to match the saved hash. Intended: last 1024 bytes before the position.
+    $fileData = "";
     if (strcmp(md5($fileData), $parser->logdata["last_shutdown_hash"]) == 0) {
       echo " - Hash matched, resuming parsing from previous saved location in log file\n";
       fseek($parser->logFileHandle, $parser->logdata["last_shutdown_end_position"]);
@@ -2472,7 +2464,7 @@ function checkWebAccess(): void
     </PRE> </center> </BODY></HTML>
     <?php exit();}
   $userPass = $_POST["password"];
-  if (md5($userPass) != md5($vsp["password"])) {
+  if (!is_string($userPass) || !hash_equals((string) $vsp["password"], $userPass)) {
     echo "<HTML><BODY><PRE>Invalid password.\nFor the correct password, Look in password.inc.php under your vsp folder using a text editor(notepad).";
     exitProgram();
   }
@@ -2523,7 +2515,7 @@ function finalizeProgram(): void
   printTitle();
   $elapsed = getElapsedTime($GLOBALS["startTime"]);
   $minutes = floor($elapsed / 60);
-  $seconds = $elapsed % 60;
+  $seconds = (int) $elapsed % 60;
   echo "processed in {$minutes}m {$seconds}s ({$elapsed}s)\n";
   if (!cIS_SHELL) {
     echo "</PRE></BODY></HTML>";
