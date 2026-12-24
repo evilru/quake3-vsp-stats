@@ -2151,6 +2151,23 @@ function processCommandLineArgs(): void
   }
 }
 
+// The log file itself or, for a directory, its files (non-recursive, no hidden files) in natural order.
+function getLogFiles(string $path): array
+{
+  if (!is_dir($path)) {
+    return [$path];
+  }
+  $files = [];
+  foreach (scandir($path) ?: [] as $name) {
+    $file = ensureTrailingSlash($path) . $name;
+    if ($name[0] != "." && is_file($file)) {
+      $files[] = $file;
+    }
+  }
+  natsort($files);
+  return $files;
+}
+
 function configureAndProcessGameLogs(): void
 {
   global $options, $cliArgs;
@@ -2307,13 +2324,16 @@ function configureAndProcessGameLogs(): void
       "\n";
   }
   $processor = new GameDataProcessor();
-  $skillProcessor = new PlayerSkillProcessor();
   $upperLogCode = strtoupper($options["log-gamecode"]);
-  eval(
-    "\$parser = new VSPParser$upperLogCode(\$options['parser-options'],\$processor,\$skillProcessor);"
-  );
-
-  $parser->processLogFile($options["logfile"]); // parsea el log
+  foreach (getLogFiles($options["logfile"]) as $logFile) {
+    echo "\nProcessing log file: {$logFile}\n";
+    // new parser per file: the savestate position and an unfinished game must not leak into the next file
+    $skillProcessor = new PlayerSkillProcessor();
+    eval(
+      "\$parser = new VSPParser$upperLogCode(\$options['parser-options'],\$processor,\$skillProcessor);"
+    );
+    $parser->processLogFile($logFile); // parsea el log
+  }
   $processor->prune_old_games();
   $processor->generateAwards(); // generate awards
   echo "\ngames: parsed: " .
