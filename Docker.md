@@ -64,9 +64,21 @@ services:
 The database is only reachable from the web service: it sits on an internal network and publishes no ports.
 To inspect it, use `docker compose exec db mariadb -u <user> -p <database>`.
 
-_Upgrade note:_ the database variables were renamed from `MYSQL_*` to `MARIADB_*`
-(`MARIADB_DATABASE`, `MARIADB_USER`, `MARIADB_PASSWORD`). Rename them in your `.env` or environment.
-Existing data directories keep working.
+### Upgrade from the PHP 7.4 image
+
+Take the new [docker-compose.yml] together with the new image. With the old compose file the site is unreachable after
+pulling `latest`, because Apache now listens on port 8080 inside the container.
+
+* **Port:** map `80:8080` (was `80:80`).
+* **Variables:** `MYSQL_*` is now `MARIADB_*` (`MARIADB_DATABASE`, `MARIADB_USER`, `MARIADB_PASSWORD`). Rename them in your
+  `.env` or environment.
+* **Database:** the old compose file had no named volume, so the new stack starts with an empty database and imports
+  `games.log` again. If older logs are gone, dump the database first (with the old stack still running):
+  `docker compose exec -T db mariadb-dump -u <user> -p<password> <database> > vsp.sql`, and load it into the new one with
+  `docker compose exec -T db mariadb -u <user> -p<password> <database> < vsp.sql`.
+* **Database port:** 3306 is no longer published.
+* **Log file:** the container is not root any more. The mounted `games.log` must be readable for everyone
+  (`chmod o+r games.log`).
 
 ### VSP configuration
 

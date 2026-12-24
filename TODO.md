@@ -63,11 +63,9 @@ Inbox: findings without a ticket yet. Remove an entry once it has an issue.
 - **Raw prints of config-sourced values** (no log input, so only hardening): award names/categories in `awardstat.php:104`,
   `playerstat.php:683,783`, `index.php:453`; `$GLOBALS['config']` in links/forms (must name an existing file in `pub/configs/`);
   hit location names in `playerstat.php:1476` (only mods that log hit locations; not reachable with the sample logs).
-- **Docker document root is the whole repository** (`Dockerfile`: `COPY . /vsp`, Apache root `/vsp`). Reachable over HTTP: `vsp.php`,
-  `sql/`, `docker/`, `pub/include/` (`scripts/`, docs and readmes are now in `.dockerignore`); Debian's `apache2.conf` sets `Options Indexes` for the directory, so
-  folders without an index file are listed (not verified in a running container). A mounted `games.log` (commented example in
-  `docker-compose.yml`) or files in `logdata/` / `ftplogs/` would be downloadable and contain player IPs and GUIDs. Fix: document
-  root `/vsp/pub` plus an alias for what is needed, or `Require all denied` for everything but `pub/`, and `Options -Indexes`.
+- **Docker document root is the whole repository** (`Dockerfile`: `COPY . /vsp`, Apache root `/vsp`). Logs, `docker/`, `sql/`,
+  `logdata/`, `ftplogs/` and directory listings are denied in `docker/apache-vsp.conf`; `vsp.php` and `pub/include/` are still
+  reachable. Cleaner: document root `/vsp/pub` plus an alias for what is needed (changes public URLs).
 - **`pub/info.php`** only contains a commented `phpinfo();` (harmless); remove the file or keep it commented.
 - **Name search cost:** `index.php` repeats ``(`#[0-9a-fA-F]{6})*`` before every character of the search text; a very long search text builds a very
   long regular expression (no length limit). Not injectable; consider limiting the length.
