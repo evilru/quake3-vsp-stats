@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Run the CLI imports and a web crawl for config/settings variants and print deduplicated PHP messages.
-Usage: scripts/variants.py [variant-name ...]   (PHP version: current `php`; DB must be running)
+Usage: scripts/variants.py [variant-name ...]   (PHP version: current `php`; uses a throwaway DB, see scripts/with-test-db)
 Temporary files pub/configs/cfg-variant.php and pub/themes/bismarck/settings.php.bak are restored afterwards."""
-import os, re, shutil, subprocess, sys, time, urllib.request, html, collections
+import os, re, shutil, socket, subprocess, sys, time, urllib.request, html, collections
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CFG = ROOT + "/pub/configs/cfg-default.php"
@@ -47,6 +47,8 @@ def messages(text):
     return c
 
 def main():
+    if not os.environ.get("VSP_TEST_DB"):
+        os.execv(ROOT + "/scripts/with-test-db", ["with-test-db", sys.executable, os.path.abspath(__file__)] + sys.argv[1:])
     names = sys.argv[1:] or list(VARIANTS)
     shutil.copy(SET, SET + ".bak")
     problems = collections.OrderedDict()
@@ -65,14 +67,17 @@ def main():
                 sh('mysql -e "DROP DATABASE IF EXISTS vsp; CREATE DATABASE vsp"')
                 out = sh("php -d display_errors=1 -d error_reporting=-1 vsp.php -c pub/configs/cfg-variant.php -l %s -p savestate 1 %s </dev/null" % (t, log))
                 found.update(messages(out))
+                if not re.search(r"inserted: [1-9]", out): found["%s: no game imported" % log] += 1
             # web crawl on the last (osp) import and the xp import
             sh('mysql -e "DROP DATABASE IF EXISTS vsp; CREATE DATABASE vsp"')
             sh("php vsp.php -c pub/configs/cfg-variant.php -l q3a-xp -p savestate 1 xp.log </dev/null")
-            srv = subprocess.Popen(["php", "-d", "display_errors=1", "-d", "error_reporting=-1", "-S", "127.0.0.1:8099", "-t", ROOT + "/pub"],
+            with socket.socket() as sock:  # any free port
+                sock.bind(("127.0.0.1", 0)); port = sock.getsockname()[1]
+            srv = subprocess.Popen(["php", "-d", "display_errors=1", "-d", "error_reporting=-1", "-S", "127.0.0.1:%d" % port, "-t", ROOT + "/pub"],
                                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             time.sleep(1)
             try:
-                base = "http://127.0.0.1:8099/themes/bismarck/"
+                base = "http://127.0.0.1:%d/themes/bismarck/" % port
                 seen, queue = set(), ["index.php?config=cfg-variant.php", "index.php?hist_rank=1&config=cfg-variant.php"]
                 while queue and len(seen) < 120:
                     u = queue.pop(0)

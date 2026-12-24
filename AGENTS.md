@@ -25,7 +25,7 @@ System properties that hold at all times. Invariants or ADRs found along the way
 - The app sets no error reporting; the server decides (`docker/vsp.ini`).
 - The web container is unprivileged (www-data, Apache on 8080, read-only root fs).
 - Tests assert observable behavior, not implementation details.
-- The checks are never weakened: `task verify` (fast lint, pre-commit), `task validate` (tests + imports, pre-push), `task ci` (all incl. `scripts/variants.py`, `scripts/compose-test.sh`, `composer audit`; GitHub Actions). The cloud (Podman) setup keeps working.
+- The checks are never weakened: `task verify` (fast lint, pre-commit), `task validate` (tests + imports, pre-push), `task ci` (all incl. `scripts/variants.py`, `scripts/compose-test.sh`, `composer audit`; GitHub Actions). A check that could not run (no DB, skipped test) is red, not green. The cloud (Podman) setup keeps working.
 - **Operator-facing interfaces** (`vsp.php` CLI options, config/ENV variables, compose file, DB schema) change only deliberately and are flagged as **critical** in the PR.
 - No status tracking in the repo. Status lives in commits, issues and the board. (`TODO.md` is an inbox, not status.)
 
@@ -34,7 +34,7 @@ System properties that hold at all times. Invariants or ADRs found along the way
 - Look in `task --list` first. Every task has a `desc`, so the list is the directory.
 - If a task is missing, add it. Scripts are details behind tasks; existing scripts get their task when you first need them.
 - `git` and `gh` are used directly.
-- Scripts today: `install-tools.sh`, `check.sh` (tests + 3 imports), `import.sh <type> <log>`, `variants.py` (all must print OK), `compose-test.sh`.
+- Scripts today: `install-tools.sh`, `with-test-db <command>` (throwaway MariaDB; the checks use it and never touch the local `vsp`), `check.sh` (tests + 3 imports), `import.sh <type> <log>`, `variants.py` (all must print OK), `compose-test.sh`.
 
 ## What changes the repo
 Repo changes come from issues. Exceptions you may always make: `AGENTS.md`, `TODO.md`, and tooling, scripts and tasks. Each is a commit of its own. During an issue it goes into that issue's PR; without one (e.g. in an interview) it gets its own branch and PR.

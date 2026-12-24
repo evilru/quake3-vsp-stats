@@ -70,7 +70,7 @@ tasks:
       - "{{.COMPOSER}} validate --no-check-lock --no-check-publish"
 
   validate:
-    desc: PHPUnit and the 3 CLI imports (needs the DB, ~30 s)
+    desc: PHPUnit and the 3 CLI imports (throwaway DB, needs mariadb-server, ~40 s)
     cmds:
       - scripts/check.sh
 

@@ -27,6 +27,9 @@ Inbox: findings without a ticket yet. Remove an entry once it has an issue.
   the condition (the import loop retries after `IMPORT_RETRY`). Podman only runs health checks with systemd.
 - **Untested here:** `.devcontainer`, the GitHub workflow, `docker compose` against a real Docker daemon, the arm64
   image.
+- **Rootless podman on Ubuntu 26.04** (podman-compose 1.5.0): the `db` container hangs in "Stopping" after `down`
+  (`docker-entrypoint.sh: kill: Permission denied`), so the stack does not come up again. Works on 24.04, cause not
+  confirmed (AppArmor is a candidate). CI is pinned to 24.04 until then.
 - `docker-compose.local.yml` still expects an external network `workspace_vsp` and `VSP_DB_*` variables.
 
 ## Application

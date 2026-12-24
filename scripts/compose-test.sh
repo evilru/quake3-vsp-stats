@@ -9,7 +9,8 @@ LOG="${1:-xp.log}"
 T=$(mktemp -d); P=vspcheck; fail=0
 ok()  { echo "ok   $*"; }
 bad() { echo "FAIL $*"; fail=1; }
-cleanup() { (cd "$T" && podman-compose -p $P down -v >/dev/null 2>&1); podman rm -af >/dev/null 2>&1; podman network prune -f >/dev/null 2>&1; rm -rf "$T"; }
+# only this project: other containers and networks on the machine are not ours
+cleanup() { (cd "$T" && podman-compose -p $P down -v >/dev/null 2>&1); podman network rm ${P}_default ${P}_backend >/dev/null 2>&1; rm -rf "$T"; }
 trap cleanup EXIT
 
 podman build --isolation=chroot --network=host -t localhost/vsp-test . >"$T/build.log" 2>&1 || { tail -20 "$T/build.log"; exit 2; }
@@ -40,7 +41,11 @@ ENV
 up() { (cd "$T" && podman-compose -p $P -f docker-compose.yml -f override.yml up -d >"$T/up.log" 2>&1); }
 wait_import() { timeout 180 bash -c "until podman logs ${P}_web_1 2>&1 | grep -aq 'processed in'; do sleep 3; done"; }
 
-up; wait_import && ok "import finished" || bad "import did not finish"
+up
+for c in ${P}_db_1 ${P}_web_1; do
+  podman container exists $c || { echo "FAIL $c was not created"; tail -n 40 "$T/up.log"; exit 1; }
+done
+wait_import && ok "import finished" || bad "import did not finish"
 [ "$(podman exec ${P}_web_1 id -un)" = www-data ] && ok "runs as www-data" || bad "not www-data"
 podman exec ${P}_web_1 touch /vsp/x 2>/dev/null && bad "root file system writable" || ok "root file system read-only"
 [ "$(podman exec ${P}_web_1 grep CapEff /proc/1/status | awk '{print $2}')" = 0000000000000000 ] && ok "no capabilities" || bad "capabilities left"
