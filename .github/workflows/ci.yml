@@ -10,7 +10,8 @@ permissions:
 jobs:
   # Same tools and tasks as the git hooks: scripts/install-tools.sh + Taskfile.yml
   ci:
-    runs-on: ubuntu-latest
+    # pinned: same release as scripts/setup-cloud.sh; on 26.04 rootless podman does not stop the db container (TODO.md)
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
         with:
