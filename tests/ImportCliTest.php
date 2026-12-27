@@ -102,4 +102,36 @@ class ImportCliTest extends TestCase
         exec('mysql -N -e "SELECT kills, deaths FROM vsp.vsp_playerprofile WHERE playerID=\'Hossman\'" 2>&1', $rows);
         $this->assertSame(["6\t7"], $rows);
     }
+
+    public function testTeamScoreBeforeTheFirstPlayerDoesNotAbortTheImport(): void
+    {
+        $emptyTeamGame = "  0:00 InitGame: \\g_gametype\\3\\mapname\\q3ctf1\n"
+            . "  0:01 Exit: Timelimit hit.\n"
+            . "  0:01 red:0  blue:0\n"
+            . "  0:01 ShutdownGame:\n";
+
+        $output = $this->importLog($emptyTeamGame . $emptyTeamGame);
+
+        $this->assertStringContainsString('processed in', $output);
+    }
+
+    public function testPlayerNamesThatDifferOnlyInCaseAreImported(): void
+    {
+        $log = file_get_contents(dirname(__DIR__) . '/baseq3.log');
+
+        $output = $this->importLog(str_replace('Daemia', 'hossman', $log));
+
+        $this->assertStringContainsString('processed in', $output);
+        exec('mysql -N -e "SELECT kills, deaths FROM vsp.vsp_playerprofile WHERE playerID=\'Hossman\'" 2>&1', $rows);
+        $this->assertSame(["10\t11"], $rows);
+    }
+
+    private function importLog(string $content): string
+    {
+        $log = tempnam(sys_get_temp_dir(), 'vsplog');
+        file_put_contents($log, $content);
+        $output = $this->importBaseq3('q3a-osp', escapeshellarg($log));
+        unlink($log);
+        return $output;
+    }
 }
