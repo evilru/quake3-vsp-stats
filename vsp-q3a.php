@@ -1923,7 +1923,7 @@ class VSPParserQ3A
     if (preg_match("/^ClientUserinfoChanged: (\d+) (.*)/", $line, $match)) {
       $clientId = $match[1];
       $originalLine = $line;
-      $savedPos = $this->currentFilePosition;
+      $savedPos = ftell($this->logFileHandle);
       $nextLine = fgets($this->logFileHandle, cBIG_STRING_LENGTH);
       $nextLine = rtrim($nextLine, "\r\n");
       $this->extractTimestamp($nextLine);
