@@ -1474,6 +1474,8 @@ class GameDataProcessor
     $queries["gameprofile"]["queries"][] = "($this->gameID, $qtime)";
     print "updating database...";
     flushOutputBuffers();
+    // Counted per game, not per player: the database treats "Soul" and "soul" as the same player.
+    $dataIndexes = [];
     foreach ($this->playerStats as $playerID => $stats) {
       // actualiza los datos de los jugadores
       //if ($this->playerStats[$playerID]['profile']['skill'] < 1600.0)
@@ -1571,7 +1573,6 @@ class GameDataProcessor
                     {$this->playerStats[$playerID]["profile"]["deaths"]}, 1, {$this->playerStats[$playerID]["profile"]["kill_streak"]},
                     {$this->playerStats[$playerID]["profile"]["death_streak"]}, '{$this->gameData["_v_time_start"]}',
                     '{$this->gameData["_v_time_start"]}')";
-      $dataIndexes = [];
       foreach ($stats as $key => $dataGroup) {
         // itera sobre la información de los jugadores
         if (!strcmp($key, "data") || !strcmp($key, "vdata")) {
