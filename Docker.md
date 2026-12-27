@@ -283,8 +283,10 @@ Mount it into the image.
 1. Copy the [import script] and add a call for your configuration
 
     ```sh
-    php /vsp/vsp.php -c /vsp/pub/configs/cfg-ra3.php -l q3a-ra3 -p savestate 1 ra3.log
+    php /vsp/vsp.php -c cfg-ra3.php -l q3a-ra3 -p savestate 1 ra3.log
     ```
+
+    `-c` takes the file name only. With a path, `vsp.php` silently uses `cfg-default.php` and mixes both servers.
 
 1. Mount your import script
 
