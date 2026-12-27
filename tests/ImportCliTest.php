@@ -4,14 +4,14 @@ use PHPUnit\Framework\TestCase;
 
 class ImportCliTest extends TestCase
 {
-    private function importBaseq3(string $type = 'q3a', string $log = 'baseq3.log'): string
+    private function importBaseq3(string $type = 'q3a', string $log = 'baseq3.log', string $prefix = ''): string
     {
         exec('mysql -e "DROP DATABASE IF EXISTS vsp; CREATE DATABASE vsp" 2>&1', $ignored, $rc);
         if ($rc !== 0) {
             $this->markTestSkipped('MariaDB not available (run vsp-db-start)');
         }
         $root = dirname(__DIR__);
-        $cmd = escapeshellarg(PHP_BINARY) . ' -d display_errors=1 -d error_reporting=-1 vsp.php -c pub/configs/cfg-default.php -l ' . $type . ' -p savestate 1 ' . $log . ' 2>&1 </dev/null';
+        $cmd = $prefix . escapeshellarg(PHP_BINARY) . ' -d display_errors=1 -d error_reporting=-1 vsp.php -c pub/configs/cfg-default.php -l ' . $type . ' -p savestate 1 ' . $log . ' 2>&1 </dev/null';
         exec('cd ' . escapeshellarg($root) . ' && ' . $cmd, $lines, $rc);
         return implode("\n", $lines);
     }
@@ -92,5 +92,14 @@ class ImportCliTest extends TestCase
 
         exec('mysql -N -e "SELECT dataValue FROM vsp.vsp_playerdata WHERE playerID=\'Bitterman\' AND dataName=\'quote\'" 2>&1', $rows);
         $this->assertSame(['hello there friend'], $rows);
+    }
+
+    public function testRa3ImportContinuesAfterClientUserinfoChanged(): void
+    {
+        $output = $this->importBaseq3('q3a-ra3', 'baseq3.log', 'timeout 15 ');
+
+        $this->assertStringContainsString('processed in', $output);
+        exec('mysql -N -e "SELECT kills, deaths FROM vsp.vsp_playerprofile WHERE playerID=\'Hossman\'" 2>&1', $rows);
+        $this->assertSame(["6\t7"], $rows);
     }
 }
