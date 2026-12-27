@@ -1816,7 +1816,8 @@ class GameDataProcessor
       $db->Execute($sql);
       $err = $db->ErrorMsg();
       if ($err) {
-        die("\n\nError: $err\nQuery: $sql");
+        echo "\n\nError: $err\nQuery: $sql";
+        exit(1);
       }
     }
     unset($queries);
