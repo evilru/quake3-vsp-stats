@@ -532,18 +532,10 @@ class PlayerSkillProcessor
   public function clearProcessorData(): void
   {
     // limpieza de variables
-    if (isset($this->playerStats)) {
-      unset($this->playerStats);
-    }
-    if (isset($this->gameData)) {
-      unset($this->gameData);
-    }
-    if (isset($this->teamCounts)) {
-      unset($this->teamCounts);
-    }
-    if (isset($this->translationData)) {
-      unset($this->translationData);
-    }
+    $this->playerStats = [];
+    $this->gameData = [];
+    $this->teamCounts = [];
+    $this->translationData = [];
   }
 
   public function getPlayerStats(): ?array
