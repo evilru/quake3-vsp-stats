@@ -1056,6 +1056,8 @@ class VSPParserQ3A
     if (!preg_match("/^ShutdownGame:/", $line, $match)) {
       return false;
     }
+    // One transaction per game, savestate included: a failed game is imported again as a whole.
+    $GLOBALS["db"]->BeginTrans();
     if ($this->config["savestate"] == 1) {
       //change: savestate change
       //$this->saveShutdownState();
@@ -1070,6 +1072,7 @@ class VSPParserQ3A
       $this->playerSkillProcessor->getPlayerStats(),
       $this->playerSkillProcessor->getGameData()
     ); // actualiza los datos de los jugadores
+    $GLOBALS["db"]->CommitTrans();
     $this->playerSkillProcessor->clearProcessorData(); // limpieza de variables
     $this->gameInProgress = false; // flag de juego en proceso
     return true;

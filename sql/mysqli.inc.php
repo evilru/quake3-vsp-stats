@@ -20,7 +20,7 @@ $sql_create = array(
     ,first_seen DATETIME NOT NULL default '1000-01-01 00:00:00'
     ,last_seen DATETIME NOT NULL default '1000-01-01 00:00:00'
     ,PRIMARY KEY  (playerID)
-  ) ENGINE=MyISAM DEFAULT CHARSET=utf8"
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8"
     //endchange
     ,
     "
@@ -33,7 +33,7 @@ $sql_create = array(
     ,KEY (playerID,gameID)
     ,KEY (dataName,dataNo)
     ,PRIMARY KEY (playerID,gameID,dataName,dataNo)
-  ) ENGINE=MyISAM DEFAULT CHARSET=utf8",
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8",
     "
   CREATE TABLE IF NOT EXISTS {$GLOBALS['cfg']['db']['table_prefix']}eventdata1d (
     playerID varchar(100) CHARSET 'latin1' NOT NULL default ''
@@ -47,7 +47,7 @@ $sql_create = array(
     ,KEY (playerID)
     ,KEY (gameID)
     ,KEY (eventName)
-  ) ENGINE=MyISAM DEFAULT CHARSET=utf8",
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8",
     "
   CREATE TABLE IF NOT EXISTS {$GLOBALS['cfg']['db']['table_prefix']}eventdata2d (
     playerID varchar(100) CHARSET 'latin1' NOT NULL default ''
@@ -65,20 +65,20 @@ $sql_create = array(
     ,KEY (gameID)
     ,KEY (eventName)
     ,KEY (player2ID)
-  ) ENGINE=MyISAM DEFAULT CHARSET=utf8",
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8",
     "
   CREATE TABLE IF NOT EXISTS {$GLOBALS['cfg']['db']['table_prefix']}gameprofile (
     gameID bigint(20) unsigned NOT NULL default '0'
     ,timeStart datetime NOT NULL default '1000-01-01 00:00:00'
     ,PRIMARY KEY (gameID)
-  ) ENGINE=MyISAM DEFAULT CHARSET=utf8",
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8",
     "
   CREATE TABLE IF NOT EXISTS {$GLOBALS['cfg']['db']['table_prefix']}gamedata (
     gameID bigint(20) unsigned NOT NULL default '0'
     ,name varchar(50) CHARSET 'latin1' NOT NULL default ''
     ,value varchar(255) default ''
     ,PRIMARY KEY (gameID,name)
-  ) ENGINE=MyISAM DEFAULT CHARSET=utf8",
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8",
     "
   CREATE TABLE IF NOT EXISTS {$GLOBALS['cfg']['db']['table_prefix']}awards (
     awardID varchar(100) CHARSET 'latin1' NOT NULL
@@ -88,13 +88,13 @@ $sql_create = array(
     ,playerID varchar(100) CHARSET 'latin1' default ''
     ,`sql` TEXT NOT NULL
     ,PRIMARY KEY (awardID)
-  ) ENGINE=MyISAM DEFAULT CHARSET=utf8",
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8",
     "
   CREATE TABLE IF NOT EXISTS {$GLOBALS['cfg']['db']['table_prefix']}savestate (
     logfile varchar(250) NOT NULL
     ,value TEXT NOT NULL
     ,PRIMARY KEY (logfile)
-  ) ENGINE=MyISAM DEFAULT CHARSET=utf8"
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8"
     //change: ip2country table
     ,
     "
@@ -105,7 +105,7 @@ $sql_create = array(
     ,country_name varchar(250) NOT NULL
     ,KEY (country_code2)
     ,PRIMARY KEY (ip_from, ip_to)
-  ) ENGINE=MyISAM DEFAULT CHARSET=utf8"
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8"
     //endchange
     //change: total tables
     ,
@@ -116,7 +116,7 @@ $sql_create = array(
     ,dataValue varchar(255) NOT NULL default ''
     ,dataCount INT unsigned NOT NULL default '0'
     ,PRIMARY KEY (playerID, dataName, dataValue)
-  ) ENGINE=MyISAM DEFAULT CHARSET=utf8",
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8",
     "
   CREATE TABLE IF NOT EXISTS {$GLOBALS['cfg']['db']['table_prefix']}eventdata1d_total (
     playerID varchar(100) CHARSET 'latin1' NOT NULL default ''
@@ -124,7 +124,7 @@ $sql_create = array(
     ,eventName varchar(50) CHARSET 'latin1' NOT NULL default ''
     ,eventValue varchar(50) NOT NULL default ''
     ,PRIMARY KEY (playerID, eventCategory, eventName)
-  ) ENGINE=MyISAM DEFAULT CHARSET=utf8",
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8",
     "
   CREATE TABLE IF NOT EXISTS {$GLOBALS['cfg']['db']['table_prefix']}eventdata2d_total (
     playerID varchar(100) CHARSET 'latin1' NOT NULL default ''
@@ -133,7 +133,7 @@ $sql_create = array(
     ,eventName varchar(50) CHARSET 'latin1' NOT NULL default ''
     ,eventValue varchar(50) NOT NULL default ''
     ,PRIMARY KEY (playerID, player2ID, eventCategory, eventName)
-  ) ENGINE=MyISAM DEFAULT CHARSET=utf8"
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8"
     //endchange
 );
 

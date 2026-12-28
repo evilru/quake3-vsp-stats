@@ -2145,6 +2145,25 @@ function processCommandLineArgs(): void
   }
 }
 
+// Games are stored in transactions, which MyISAM tables of older versions ignore.
+function convertTablesToInnoDb(array $createStatements): void
+{
+  global $db;
+  foreach ($createStatements as $statement) {
+    if (!preg_match("/CREATE TABLE IF NOT EXISTS (\\S+)/", $statement, $match)) {
+      continue;
+    }
+    $isMyIsam = $db->GetOne(
+      "SELECT 1 FROM information_schema.tables
+        WHERE table_schema = DATABASE() AND engine = 'MyISAM' AND table_name = " . $db->qstr($match[1])
+    );
+    if ($isMyIsam && !$db->Execute("ALTER TABLE {$match[1]} ENGINE=InnoDB")) {
+      echo "Error: cannot convert {$match[1]} to InnoDB: " . $db->ErrorMsg() . "\n";
+      exitProgram(1);
+    }
+  }
+}
+
 function configureAndProcessGameLogs(): void
 {
   global $options, $cliArgs;
@@ -2201,7 +2220,7 @@ function configureAndProcessGameLogs(): void
       )
     ) {
       echo " - failed to create/connect to database {$GLOBALS["cfg"]["db"]["dbname"]}\n";
-      exitProgram();
+      exitProgram(1);
     }
     echo " - database created\n";
   }
@@ -2275,6 +2294,7 @@ function configureAndProcessGameLogs(): void
     }
     $db->Execute($sql);
   }
+  convertTablesToInnoDb($sql_create);
   //change: automatic insert ip2country table
   $sql = "SELECT COUNT(*) FROM {$GLOBALS["cfg"]["db"]["table_prefix"]}ip2country";
   $rs = $db->Execute($sql);
@@ -2495,12 +2515,12 @@ function initializeEnvironment(): void
   printTitle();
 }
 
-function exitProgram(): void
+function exitProgram(int $exitCode = 0): void
 {
   if (!cIS_SHELL) {
     echo "</PRE></BODY></HTML>";
   }
-  exit();
+  exit($exitCode);
 }
 
 function finalizeProgram(): void
