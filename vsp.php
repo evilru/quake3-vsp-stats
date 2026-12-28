@@ -532,18 +532,10 @@ class PlayerSkillProcessor
   public function clearProcessorData(): void
   {
     // limpieza de variables
-    if (isset($this->playerStats)) {
-      unset($this->playerStats);
-    }
-    if (isset($this->gameData)) {
-      unset($this->gameData);
-    }
-    if (isset($this->teamCounts)) {
-      unset($this->teamCounts);
-    }
-    if (isset($this->translationData)) {
-      unset($this->translationData);
-    }
+    $this->playerStats = [];
+    $this->gameData = [];
+    $this->teamCounts = [];
+    $this->translationData = [];
   }
 
   public function getPlayerStats(): ?array
@@ -1482,6 +1474,8 @@ class GameDataProcessor
     $queries["gameprofile"]["queries"][] = "($this->gameID, $qtime)";
     print "updating database...";
     flushOutputBuffers();
+    // Counted per game, not per player: the database treats "Soul" and "soul" as the same player.
+    $dataIndexes = [];
     foreach ($this->playerStats as $playerID => $stats) {
       // actualiza los datos de los jugadores
       //if ($this->playerStats[$playerID]['profile']['skill'] < 1600.0)
@@ -1579,7 +1573,6 @@ class GameDataProcessor
                     {$this->playerStats[$playerID]["profile"]["deaths"]}, 1, {$this->playerStats[$playerID]["profile"]["kill_streak"]},
                     {$this->playerStats[$playerID]["profile"]["death_streak"]}, '{$this->gameData["_v_time_start"]}',
                     '{$this->gameData["_v_time_start"]}')";
-      $dataIndexes = [];
       foreach ($stats as $key => $dataGroup) {
         // itera sobre la información de los jugadores
         if (!strcmp($key, "data") || !strcmp($key, "vdata")) {
@@ -1823,7 +1816,8 @@ class GameDataProcessor
       $db->Execute($sql);
       $err = $db->ErrorMsg();
       if ($err) {
-        die("\n\nError: $err\nQuery: $sql");
+        echo "\n\nError: $err\nQuery: $sql";
+        exit(1);
       }
     }
     unset($queries);
@@ -2151,6 +2145,25 @@ function processCommandLineArgs(): void
   }
 }
 
+// Games are stored in transactions, which MyISAM tables of older versions ignore.
+function convertTablesToInnoDb(array $createStatements): void
+{
+  global $db;
+  foreach ($createStatements as $statement) {
+    if (!preg_match("/CREATE TABLE IF NOT EXISTS (\\S+)/", $statement, $match)) {
+      continue;
+    }
+    $isMyIsam = $db->GetOne(
+      "SELECT 1 FROM information_schema.tables
+        WHERE table_schema = DATABASE() AND engine = 'MyISAM' AND table_name = " . $db->qstr($match[1])
+    );
+    if ($isMyIsam && !$db->Execute("ALTER TABLE {$match[1]} ENGINE=InnoDB")) {
+      echo "Error: cannot convert {$match[1]} to InnoDB: " . $db->ErrorMsg() . "\n";
+      exitProgram(1);
+    }
+  }
+}
+
 function configureAndProcessGameLogs(): void
 {
   global $options, $cliArgs;
@@ -2207,7 +2220,7 @@ function configureAndProcessGameLogs(): void
       )
     ) {
       echo " - failed to create/connect to database {$GLOBALS["cfg"]["db"]["dbname"]}\n";
-      exitProgram();
+      exitProgram(1);
     }
     echo " - database created\n";
   }
@@ -2281,6 +2294,7 @@ function configureAndProcessGameLogs(): void
     }
     $db->Execute($sql);
   }
+  convertTablesToInnoDb($sql_create);
   //change: automatic insert ip2country table
   $sql = "SELECT COUNT(*) FROM {$GLOBALS["cfg"]["db"]["table_prefix"]}ip2country";
   $rs = $db->Execute($sql);
@@ -2501,12 +2515,12 @@ function initializeEnvironment(): void
   printTitle();
 }
 
-function exitProgram(): void
+function exitProgram(int $exitCode = 0): void
 {
   if (!cIS_SHELL) {
     echo "</PRE></BODY></HTML>";
   }
-  exit();
+  exit($exitCode);
 }
 
 function finalizeProgram(): void

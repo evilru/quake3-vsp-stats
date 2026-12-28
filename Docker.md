@@ -64,9 +64,31 @@ services:
 The database is only reachable from the web service: it sits on an internal network and publishes no ports.
 To inspect it, use `docker compose exec db mariadb -u <user> -p <database>`.
 
-_Upgrade note:_ the database variables were renamed from `MYSQL_*` to `MARIADB_*`
-(`MARIADB_DATABASE`, `MARIADB_USER`, `MARIADB_PASSWORD`). Rename them in your `.env` or environment.
-Existing data directories keep working.
+### Upgrade from the PHP 7.4 image
+
+Take the new [docker-compose.yml] together with the new image. With the old compose file the site is unreachable after
+pulling `latest`, because Apache now listens on port 8080 inside the container.
+
+* **Port:** map `80:8080` (was `80:80`).
+* **Variables:** `MYSQL_*` is now `MARIADB_*` (`MARIADB_DATABASE`, `MARIADB_USER`, `MARIADB_PASSWORD`). Rename them in your
+  `.env` or environment.
+* **Database:** the old compose file had no named volume, so the new stack starts with an empty database and imports
+  `games.log` again. If older logs are gone, dump the database first (with the old stack still running):
+  `docker compose exec -T db mariadb-dump -u <user> -p<password> <database> > vsp.sql`, and load it into the new one with
+  `docker compose exec -T db mariadb -u <user> -p<password> <database> < vsp.sql`.
+* **Database port:** 3306 is no longer published.
+* **Log file:** the container is not root any more and needs read access to the mounted `games.log`. The log contains
+  player IPs and GUIDs, so do not make it readable for everyone. Keep it at `0640` and give the _web_ service its numeric
+  group (`stat -c %g games.log`):
+
+  ```yaml
+  web:
+    group_add: ["27960"]
+    volumes:
+      - ./games.log:/vsp/games.log:ro
+  ```
+
+* **Tables:** the first import converts existing MyISAM tables to InnoDB. Dump the database first.
 
 ### VSP configuration
 
@@ -271,8 +293,10 @@ Mount it into the image.
 1. Copy the [import script] and add a call for your configuration
 
     ```sh
-    php /vsp/vsp.php -c /vsp/pub/configs/cfg-ra3.php -l q3a-ra3 -p savestate 1 ra3.log
+    php /vsp/vsp.php -c cfg-ra3.php -l q3a-ra3 -p savestate 1 ra3.log
     ```
+
+    `-c` takes the file name only. With a path, `vsp.php` silently uses `cfg-default.php` and mixes both servers.
 
 1. Mount your import script
 

@@ -68,6 +68,7 @@ RUN apt-get update && apt-get -y install --no-install-recommends \
 COPY . /vsp
 
 COPY docker/vsp.ini $PHP_INI_DIR/conf.d/vsp.ini
+COPY docker/apache-vsp.conf /etc/apache2/conf-enabled/vsp.conf
 
 WORKDIR /vsp
 

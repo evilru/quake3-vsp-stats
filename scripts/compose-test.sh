@@ -48,6 +48,10 @@ podman exec ${P}_web_1 touch /vsp/x 2>/dev/null && bad "root file system writabl
 body=$(curl -s http://127.0.0.1:8088/pub/themes/bismarck/index.php)
 [ -n "$body" ] && ok "web page served" || bad "no web page"
 echo "$body" | sed 's/<[^>]*>//g' | grep -aq "Warning\|Deprecated\|Fatal" && bad "PHP messages on the web page" || ok "no PHP messages on the web page"
+for path in games.log GAMES.LOG docker/import.sh sql/mysqli.inc.php logdata/ ftplogs/ pub/images/; do
+  code=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:8088/$path")
+  case "$code" in 403|404) ok "not served: /$path ($code)" ;; *) bad "served: /$path ($code)" ;; esac
+done
 podman exec ${P}_web_1 curl -fsS -o /dev/null http://127.0.0.1:8080/ && ok "healthcheck command succeeds" || bad "healthcheck command fails"
 pw=$(podman exec ${P}_web_1 printenv DB_PASSWORD)
 games() { podman exec ${P}_db_1 mariadb -uvspuser -p"$pw" vsp -N -e "select count(*) from vsp_gameprofile" 2>/dev/null; }

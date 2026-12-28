@@ -555,14 +555,17 @@ class VSPParserCLIENT
       $regex = "/" . $pattern . "/";
       if (preg_match($regex, $line, $match)) {
         $this->processAccuracyAndDamage($line);
-        if ($this->config["savestate"] == 1) {
-          $this->saveShutdownState();
-        }
         $this->playerSkillProcessor->updatePlayerStreaks();
+        $GLOBALS["db"]->BeginTrans();
         $this->gameDataProcessor->storeGameData(
           $this->playerSkillProcessor->getPlayerStats(),
           $this->playerSkillProcessor->getGameData()
         );
+        $GLOBALS["db"]->CommitTrans();
+        // Only after the commit: a failed game must be read again.
+        if ($this->config["savestate"] == 1) {
+          $this->saveShutdownState();
+        }
         $this->playerSkillProcessor->clearProcessorData();
         $this->gameInProgress = false;
         return true;
