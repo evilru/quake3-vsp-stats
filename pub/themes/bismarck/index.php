@@ -20,7 +20,7 @@ function drawHeadBar()
   <table CLASS="cellHeading" CELLSPACING="0" CELLPADDING="1" WIDTH="100%" style="border-width: 0;">
     <TR>
     <TD HEIGHT="25" CLASS="cellHeading" style="border-right-width: 0; text-align: left;" >
-      <B><?php if ($hist_rank) echo 'Historical ' ?>Player Stats</B> &nbsp;<?php  if (isset($_POST['search_by'])) echo " ( search results for {$_POST['search_by']} = {$_POST['search_txt']} )"; ?>
+      <B><?php if ($hist_rank) echo 'Historical ' ?>Player Stats</B> &nbsp;<?php  if (isset($_POST['search_by'])) echo " ( search results for " . html_encode($_POST['search_by']) . " = " . html_encode($_POST['search_txt']) . " )"; ?>
     </TD>
     
 
@@ -341,7 +341,7 @@ function drawPlayersList()
       <TD><?php print $GLOBALS['start_from']+$count;?></TD>
 
       <?php if (!$GLOBALS['settings']['display']['no_country_flags']) : ?>
-      <TD STYLE="text-align: center;"><img height="16" title="<?php echo html_encode($country_name); ?>" alt="<?php echo $rs->fields[8]; ?>" src="../../images/flags/<?php echo strtolower($rs->fields[8]); ?>.gif" /></TD>
+      <TD STYLE="text-align: center;"><img height="16" title="<?php echo html_encode($country_name); ?>" alt="<?php echo html_encode($rs->fields[8]); ?>" src="../../images/flags/<?php echo html_encode(strtolower($rs->fields[8])); ?>.gif" /></TD>
       <?php endif; ?>
 
       <?php
@@ -562,7 +562,7 @@ function drawGamesList()
       <TR CLASS="<?php print "$cell_class"?>" onMouseOver="this.className='rowHighlight';" onMouseOut="this.className='<?php print "$cell_class"?>';" >
       <TD style="border-right-width: 0; "><?php print $count;?></TD>
       <TD style="text-align: left; border-left-width: 0;">
-      <A CLASS="tooltip" TITLE="<?php print "$time_start, $map"?>" HREF="gamestat.php?gameID=<?php print $rs->fields[0]."&amp;config=$GLOBALS[config]";?>">
+      <A CLASS="tooltip" TITLE="<?php print html_encode("$time_start, $map")?>" HREF="gamestat.php?gameID=<?php print $rs->fields[0]."&amp;config=$GLOBALS[config]";?>">
       <?php
         print substr($time_start,5,11).", ".processColors(html_encode($map),0,$GLOBALS['settings']['display']['max_char_length_small']);
       ?>
@@ -666,7 +666,7 @@ function setupVars()
 
   //change: historical rank
   if (isset($_GET['hist_rank'])) {
-    $hist_rank=$_GET['hist_rank'];
+    $hist_rank=html_encode($_GET['hist_rank']);
   }
   
   $last_update = false;
@@ -755,7 +755,10 @@ function setupVars()
   if (isset($_GET['sort'])) 
     $sort=$_GET['sort'];
   
-  if (!isset($sort) || strstr($sort,";"))
+  // sort is used in ORDER BY: only the columns offered in the table header (and the expressions printed in the paging links)
+  $allowedSorts=array('countryCode','playerID','playerName','kills','deaths','efficiency','kill_streak','death_streak','kd','kg','games','skill',
+    '((kills*100)/(1+kills+deaths))','(kills/(1+deaths))','(kills/(1+games))');
+  if (!isset($sort) || !in_array($sort,$allowedSorts,true))
     $sort=$GLOBALS['settings']['display']['default_sort'];
   
   if ($sort=="efficiency")
@@ -794,7 +797,7 @@ function setupVars()
 <?php ob_start("compactHTML");?>
 <BODY>
 <?php
-  $db = &ADONewConnection($GLOBALS['cfg']['db']['adodb_driver']);
+  $db = ADONewConnection($GLOBALS['cfg']['db']['adodb_driver']);
   if(!$db->Connect($GLOBALS['cfg']['db']['hostname'], $GLOBALS['cfg']['db']['username'], $GLOBALS['cfg']['db']['password'], $GLOBALS['cfg']['db']['dbname']))
   {
     print "error: cannot establish database connection or database {$GLOBALS['cfg']['db']['dbname']} does not exist\n";

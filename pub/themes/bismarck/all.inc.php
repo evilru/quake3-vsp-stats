@@ -3,10 +3,12 @@ runAlways();
 //******************************************************************************
 function runAlways()
 {
+  // PHP_SELF contains the attacker-controlled PATH_INFO and is printed into HTML by all theme pages
+  $_SERVER['PHP_SELF']=html_encode($_SERVER['PHP_SELF']);
+
   define("cROOT_PATH",realpath(dirname(realpath(__FILE__))."/../../"));
 
   require("./settings.php");
-  error_reporting(E_ALL ^ E_NOTICE ^ E_WARNING);
 
   if (isset($GLOBALS['cfg']['db']['adodb_path']))
   {
@@ -92,7 +94,8 @@ function setSkin()
 
   $stylesheet="./skins/$skin/$skin.css";
 
-  $fp_skin = fopen ($stylesheet, "rb");
+  // a skin is a directory name: reject path segments instead of opening ./skins/<path>/...
+  $fp_skin = $skin === basename($skin) ? @fopen ($stylesheet, "rb") : false;
   if (!$fp_skin)
   {
     if ($skin==$GLOBALS['settings']['display']['default_skin'])
@@ -105,7 +108,7 @@ function setSkin()
       setcookie('vsp_skin', $GLOBALS['settings']['display']['default_skin'],$cookie_expire_time);
       ob_end_flush();
       ?>
-      <HTML><HEAD></HEAD><BODY><SCRIPT>window.location="<?php print "$_SERVER[PHP_SELF]?config=$GLOBALS[config]"; if (isset($_GET['sort'])) print "&amp;sort=$_GET[sort]";?>"</SCRIPT></BODY></HTML>
+      <HTML><HEAD></HEAD><BODY><SCRIPT>window.location="<?php print "$_SERVER[PHP_SELF]?config=$GLOBALS[config]"; if (isset($_GET['sort'])) print "&amp;sort=".strtr($_GET['sort'],array('"'=>'%22',"'"=>'%27','<'=>'%3C','>'=>'%3E','\\'=>'%5C',' '=>'%20'));?>"</SCRIPT></BODY></HTML>
       <?php
     }
     exit();
@@ -204,7 +207,8 @@ function drawMenu()
             <form style="display:inline" method="post" action="<?php  print "$_SERVER[PHP_SELF]"; ?>">
 
             <?php
-            $query_str=$_SERVER['QUERY_STRING'];
+            // TODO(tech-debt): QUERY_STRING is absent without a query; an empty string is kept. Intended: build the skin link without relying on it.
+            $query_str=$_SERVER['QUERY_STRING'] ?? '';
             $query_str=preg_replace("/&amp;skin=[^&]*/i",'',$query_str);
             ?>
 

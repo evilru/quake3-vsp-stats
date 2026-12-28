@@ -248,7 +248,12 @@ foreach($HB as $loc => $val)
 
   foreach($bodypartPoints[$loc] as $points)
   {
-    imagefilledpolygon($bodyImage, $points, count($points)/2, getColorLevel($bodybgImage,intval($HB[$loc]/$hits_at_highest_loc*$max_color_level)) );
+    $color = getColorLevel($bodybgImage,intval($HB[$loc]/$hits_at_highest_loc*$max_color_level));
+    if (PHP_VERSION_ID >= 80100) {
+      imagefilledpolygon($bodyImage, $points, $color); // num_points is deprecated since 8.1
+    } else {
+      imagefilledpolygon($bodyImage, $points, count($points)/2, $color); // required on 7.4
+    }
   }
 }
 
@@ -261,6 +266,11 @@ if (isset($HB['head']) && isset($HB['ALL']) && $HB['ALL']>0)
   imagestring($bodyImage, 2,  90,  15, $string, $color_text);
 }
 
-imagejpeg($bodyImage, '', 100);
+// TODO(tech-debt): an empty filename never produced an image (7.4 warned, 8.x throws ValueError);
+// that behavior is kept. Intended: imagejpeg($bodyImage, null, 100) to write the image to the output.
+try {
+  imagejpeg($bodyImage, '', 100);
+} catch (\ValueError $e) {
+}
 
 ?>

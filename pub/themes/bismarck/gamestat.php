@@ -7,7 +7,7 @@ require(getConfig());
 
 require("{$GLOBALS['cfg']['db']['adodb_path']}".'adodb.inc.php');
 
-$db = &ADONewConnection("{$GLOBALS['cfg']['db']['adodb_driver']}");
+$db = ADONewConnection("{$GLOBALS['cfg']['db']['adodb_driver']}");
 if(!$db->Connect($GLOBALS['cfg']['db']['hostname'], $GLOBALS['cfg']['db']['username'], $GLOBALS['cfg']['db']['password'], $GLOBALS['cfg']['db']['dbname']))
 {
   print "error: cannot establish database connection\n";
@@ -40,6 +40,16 @@ if ($gameID)
   getStats();
   getStats1D();
   getStatsGame();
+
+  // TODO(tech-debt): unknown games leave these globals uninitialized (null). 7.4 only warned and
+  // treated them as empty; keep that by initializing empty arrays. Intended: show a "game not found" page.
+  foreach (array('gteam', 'gmatrix', 'gmatrixtotal', 'gweapon', 'gplayerName', 'gteam_index', 'gmatrix1D', 'gevent1D', 'ggame') as $emptyGlobal) {
+    if (!isset($GLOBALS[$emptyGlobal])) {
+      $GLOBALS[$emptyGlobal] = array();
+    }
+  }
+  // Missing game fields print as empty values (7.4 notices); they are hidden from the settings list by their _v_ prefix.
+  $GLOBALS['ggame'] += array('_v_time_start' => null, '_v_map' => null, '_v_game' => null, '_v_mod' => null, '_v_game_type' => null);
   
   
   // To make it easy for making team classes for style sheets, assign a counter type index to each unique team and use that for naming the classes
@@ -369,7 +379,8 @@ function getPlayerNames()
 
           //echo $sql;
           $rs = $db->Execute($sql);
-          $gplayerName[$playerIDi]=$rs->fields[0];
+          // TODO(tech-debt): players without a profile row have no fields; null is kept. Intended: fall back to the playerID or the logged name.
+          $gplayerName[$playerIDi]=$rs->fields[0] ?? null;
         }
         //endchange
   }
@@ -616,7 +627,7 @@ function drawStatsGame()
     
     <TR>
     <TD CLASS="cellSubHeading" style="padding: 0px 5px 0px 5px; text-align: right">Map</TD>
-    <TD WIDTH="100%" CLASS="cell2" style="padding: 0px 5px 0px 5px; text-align: left"><?php  print $ggame['_v_map'];?></TD>
+    <TD WIDTH="100%" CLASS="cell2" style="padding: 0px 5px 0px 5px; text-align: left"><?php  print html_encode($ggame['_v_map']);?></TD>
     </TR>
 
     <TR>
@@ -626,12 +637,12 @@ function drawStatsGame()
     
     <TR>
     <TD CLASS="cellSubHeading" style="padding: 0px 5px 0px 5px; text-align: right">Mod</TD>
-    <TD WIDTH="100%" CLASS="cell2" style="padding: 0px 5px 0px 5px; text-align: left"><?php  print $ggame['_v_mod'];?></TD>
+    <TD WIDTH="100%" CLASS="cell2" style="padding: 0px 5px 0px 5px; text-align: left"><?php  print html_encode($ggame['_v_mod']);?></TD>
     </TR>
     
     <TR>
     <TD CLASS="cellSubHeading" style="padding: 0px 5px 0px 5px; text-align: right">Game Type</TD>
-    <TD WIDTH="100%" CLASS="cell1" style="padding: 0px 5px 0px 5px; text-align: left"><?php  print $ggame['_v_game_type'];?></TD>
+    <TD WIDTH="100%" CLASS="cell1" style="padding: 0px 5px 0px 5px; text-align: left"><?php  print html_encode($ggame['_v_game_type']);?></TD>
     </TR>
 
     <TR>
@@ -1666,7 +1677,7 @@ function drawGamesList()
         ?>
         <TD style="text-align: center;">
         <?php
-          print $rs->fields[2];
+          print html_encode($rs->fields[2]);
         ?>
         </TD>
 
@@ -1749,7 +1760,7 @@ function setupVars()
   }
   else if (isset($_GET['start_from']))
   {
-    $start_from=$_GET['start_from'];
+    $start_from=(int)$_GET['start_from'];
   }
   
   //********

@@ -8,7 +8,7 @@ require(getConfig());
 
 
 require("{$GLOBALS['cfg']['db']['adodb_path']}".'adodb.inc.php');
-$db = &ADONewConnection("{$GLOBALS['cfg']['db']['adodb_driver']}");
+$db = ADONewConnection("{$GLOBALS['cfg']['db']['adodb_driver']}");
 if(!$db->Connect($GLOBALS['cfg']['db']['hostname'], $GLOBALS['cfg']['db']['username'], $GLOBALS['cfg']['db']['password'], $GLOBALS['cfg']['db']['dbname']))
 {
   print "error: cannot establish database connection\n";
@@ -185,11 +185,12 @@ function drawAwardList()
   //echo $sql;
   $rs=$db->SelectLimit($sql,1,0);
   
-  $award_name = $rs->fields[1];
+  // TODO(tech-debt): unknown awards have no row, so an empty query is executed (7.4 notices). Show an "award not found" page instead.
+  $award_name = $rs->fields[1] ?? null;
   
   
   
-  $rs=$db->SelectLimit($rs->fields[0],$GLOBALS['cfg']['display']['record_limit'],$GLOBALS['start_from']);
+  $rs=$db->SelectLimit($rs->fields[0] ?? null,$GLOBALS['cfg']['display']['record_limit'],$GLOBALS['start_from']);
   
   $no_of_cols = $rs?count($rs->fields):0;
   //echo $rs->fields[0];
@@ -249,7 +250,7 @@ function drawAwardList()
       <TD><?php print "$count"?></TD>
 
       <?php if (!$GLOBALS['settings']['display']['no_country_flags']) : ?>
-      <TD STYLE="text-align: center;"><img height="16" title="<?php echo html_encode($country_name); ?>" alt="<?php echo $rs->fields[1]; ?>" src="../../images/flags/<?php echo strtolower($rs->fields[1]); ?>.gif" /></TD>
+      <TD STYLE="text-align: center;"><img height="16" title="<?php echo html_encode($country_name); ?>" alt="<?php echo html_encode($rs->fields[1]); ?>" src="../../images/flags/<?php echo html_encode(strtolower($rs->fields[1])); ?>.gif" /></TD>
       <?php endif ?>
 
       <TD style="text-align: left" >

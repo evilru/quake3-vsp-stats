@@ -433,7 +433,7 @@ class VSPParserQ3A
       $str,
       array_diff_assoc($this->translationData["char_trans"], $tmp)
     );
-    if ($str[0] != "^") {
+    if (substr($str, 0, 1) != "^") {
       $str = "^7" . $str;
     }
     $str = preg_replace("/\^(a[1-9]|[fFrRbBl])/", "", $str);
@@ -721,7 +721,7 @@ class VSPParserQ3A
       $serverVarsArray["xp_version"]
     )
       ? $serverVarsArray["xp_version"]
-      : $serverVarsArray["gameversion"];
+      : $serverVarsArray["gameversion"] ?? "";
     return true;
   }
 
@@ -1056,6 +1056,8 @@ class VSPParserQ3A
     if (!preg_match("/^ShutdownGame:/", $line, $match)) {
       return false;
     }
+    // One transaction per game, savestate included: a failed game is imported again as a whole.
+    $GLOBALS["db"]->BeginTrans();
     if ($this->config["savestate"] == 1) {
       //change: savestate change
       //$this->saveShutdownState();
@@ -1070,6 +1072,7 @@ class VSPParserQ3A
       $this->playerSkillProcessor->getPlayerStats(),
       $this->playerSkillProcessor->getGameData()
     ); // actualiza los datos de los jugadores
+    $GLOBALS["db"]->CommitTrans();
     $this->playerSkillProcessor->clearProcessorData(); // limpieza de variables
     $this->gameInProgress = false; // flag de juego en proceso
     return true;
@@ -1796,16 +1799,20 @@ class VSPParserQ3A
         //change: special chars
         if ($this->config["xp_version"] <= 103) {
           // 1.03 special chars
-          $chatMsg = preg_replace(
-            "/\+([\x01-\x7F])#/e",
-            "chr(ord('\\1') + 127)",
+          $chatMsg = preg_replace_callback(
+            "/\+([\x01-\x7F])#/",
+            function ($m) {
+              return chr(ord($m[1]) + 127);
+            },
             $chatMsg
           );
         } else {
           // 1.04 special chars
-          $chatMsg = preg_replace(
-            "/#(#|[0-9a-f]{2})/ie",
-            "'\\1' == '#' ? '#' : chr(hexdec('\\1'))",
+          $chatMsg = preg_replace_callback(
+            "/#(#|[0-9a-f]{2})/i",
+            function ($m) {
+              return $m[1] == '#' ? '#' : chr(hexdec($m[1]));
+            },
             $chatMsg
           );
         }
@@ -1919,7 +1926,7 @@ class VSPParserQ3A
     if (preg_match("/^ClientUserinfoChanged: (\d+) (.*)/", $line, $match)) {
       $clientId = $match[1];
       $originalLine = $line;
-      $savedPos = $this->currentFilePosition;
+      $savedPos = ftell($this->logFileHandle);
       $nextLine = fgets($this->logFileHandle, cBIG_STRING_LENGTH);
       $nextLine = rtrim($nextLine, "\r\n");
       $this->extractTimestamp($nextLine);

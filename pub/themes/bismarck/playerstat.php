@@ -6,7 +6,7 @@ require("./all.inc.php");
 require(getConfig());
 require("{$GLOBALS['cfg']['db']['adodb_path']}".'adodb.inc.php');
 
-$db = &ADONewConnection("{$GLOBALS['cfg']['db']['adodb_driver']}");
+$db = ADONewConnection("{$GLOBALS['cfg']['db']['adodb_driver']}");
 if(!$db->Connect($GLOBALS['cfg']['db']['hostname'], $GLOBALS['cfg']['db']['username'], $GLOBALS['cfg']['db']['password'], $GLOBALS['cfg']['db']['dbname']))
 {
   print "error: cannot establish database connection\n";
@@ -555,7 +555,10 @@ function getStats()
   
   
   
-  ksort($gweapon);
+  // TODO(tech-debt): $gweapon is never initialized; players without weapon data leave it null (7.4 only warned). Initialize it to an array.
+  if (is_array($gweapon)) {
+    ksort($gweapon);
+  }
   
   
   //htmlprint_r($gmatrixtotal);
@@ -583,7 +586,9 @@ function drawPreyOrEnemyList($what,$limit)
   else
     return;
 
-  foreach($gmatrixtotal as $player_i=>$val_i)
+  // TODO(tech-debt): $player_list was undefined for players without matrix data (7.4 only warned). Keep the empty list; initialize $gmatrixtotal properly.
+  $player_list = [];
+  foreach($gmatrixtotal ?? [] as $player_i=>$val_i)
     $player_list[$player_i]=@$gmatrixtotal[$player_i]['_v_weapon'][$data];
 
   unset($player_list['_v_player']);
@@ -949,7 +954,7 @@ function drawPlayerGUIDs()
 
       ?>
       <TR CLASS="<?php print "$cell_class"?>" onMouseOver="this.className='rowHighlight';" onMouseOut="this.className='<?php print "$cell_class"?>';" >
-        <TD style="text-align: left"><A HREF="javascript:searchByGUID('<?php print $rs->fields[0];?>');" TITLE="<?php print $rs->fields[0];?>"><?php print $guid_display?></A></TD>
+        <TD style="text-align: left"><A HREF="javascript:searchByGUID('<?php print html_encode(addcslashes($rs->fields[0], "\\'"));?>');" TITLE="<?php print html_encode($rs->fields[0]);?>"><?php print html_encode($guid_display)?></A></TD>
         <TD><?php print fstr($rs->fields[1]);?></TD>
       </TR>
       <?php
@@ -1006,6 +1011,9 @@ function drawPlayerIPs()
         $cell_class="cell2";
 
       preg_match("/(\d+\\.\d+\\.)\d+\\.\d+/", $rs->fields[0], $ma);
+      // TODO(tech-debt): addresses that do not look like IPv4 leave $ma empty; an empty prefix is
+      // kept. Intended: handle non-IPv4 addresses explicitly.
+      $ma[1] = $ma[1] ?? '';
       $ip=$ma[1].'?.?';
       //$ip=$rs->fields[0]
       ?>
@@ -1070,7 +1078,7 @@ function drawPlayerAliases()
       ?>
       <TR CLASS="<?php print "$cell_class"?>" onMouseOver="this.className='rowHighlight';" onMouseOut="this.className='<?php print "$cell_class"?>';" >
         <TD style="text-align: left">
-        <A href="javascript:searchByName('<?php print processColors(addslashes($rs->fields[0]),0,0);?>');"<?php print processColors(html_encode($rs->fields[0]),$GLOBALS['settings']['display']['color_names'],$GLOBALS['settings']['display']['max_char_length'],1);?></A></TD>
+        <A href="javascript:searchByName('<?php print processColors(html_encode(addslashes($rs->fields[0])),0,0);?>');"<?php print processColors(html_encode($rs->fields[0]),$GLOBALS['settings']['display']['color_names'],$GLOBALS['settings']['display']['max_char_length'],1);?></A></TD>
         <TD><?php print ($rs->fields[1]);?></TD>
       </TR>
       <?php
@@ -1243,7 +1251,7 @@ function readPlayerData()
             LIMIT 1
         ";
   $rs = $db->Execute($sql);
-  if ($rs->fields[0])
+  if ($rs->fields[0] ?? null)
     $player_data['icon'] = $rs->fields[0];
 //endchange
 
@@ -1261,6 +1269,11 @@ function readPlayerData()
 //endchange
 
   $rs=$db->Execute($sql);
+  // TODO(tech-debt): players without a profile row (e.g. empty playerID) have no fields; empty
+  // values are kept as on 7.4. Intended: show a "player not found" page instead.
+  if (!$rs->fields) {
+    $rs->fields = array_fill(0, 12, null);
+  }
   
   $player_data['playerName']=$rs->fields[0];
 
@@ -1274,7 +1287,7 @@ function readPlayerData()
         LIMIT 1
         ";
   $rs2 = $db->Execute($sql);
-  if ($rs2->fields[0]) {
+  if ($rs2->fields[0] ?? null) {
       $player_data['country_name'] = $rs2->fields[0];
   }
   //endchange
@@ -1310,7 +1323,7 @@ function readPlayerData()
               $sql .= " AND ({$GLOBALS['settings']['display']['playerlist_conditions']})";
           }
           $rs2 = $db->Execute($sql);
-          $player_data['rank'] = $rs2->fields[0] + 1;
+          $player_data['rank'] = ($rs2->fields[0] ?? null) + 1;
       }
   }
 
@@ -1320,11 +1333,11 @@ function readPlayerData()
       $sql .= " AND ({$GLOBALS['settings']['display']['playerlist_conditions']})";
   }
   $rs2 = $db->Execute($sql);
-  $player_data[ $GLOBALS['cfg']['display']['days_inactivity'] ? 'historical_rank' : 'rank'] = $rs2->fields[0] + 1;
+  $player_data[ $GLOBALS['cfg']['display']['days_inactivity'] ? 'historical_rank' : 'rank'] = ($rs2->fields[0] ?? null) + 1;
   //endchange
 
   //change: round skills
-  $player_data['skill']=floor($rs->fields[1]);
+  $player_data['skill']=floor((float) $rs->fields[1]);
   //endchange
   //change: add additional skills information
   if ($rs->fields[7]) {
@@ -1338,7 +1351,8 @@ function readPlayerData()
   $player_data['kill_streak']=$rs->fields[4];
   $player_data['death_streak']=$rs->fields[5];
   
-  $player_data['kills:game']=round($player_data['kills']/$player_data['games'],2);
+  // TODO(tech-debt): unknown players have no games; 7.4 warned and yielded NAN (0/0). Show a proper empty value instead.
+  $player_data['kills:game']=$player_data['games'] ? round($player_data['kills']/$player_data['games'],2) : 'NAN';
   $player_data['kills:death']=round($player_data['kills']/(1+$player_data['deaths']),2);
 
   //change: add first seen and last seen fields
@@ -1362,7 +1376,7 @@ function drawProfile()
     <TR CLASS="cell1">
     <?php if (!$GLOBALS['settings']['display']['no_country_flags']) : ?>
     <TD style="text-align: center; vertical-align: top; ">
-        <img alt="<?php echo $player_data_0['country_code2']; ?>" src="../../images/flags/<?php echo strtolower($player_data_0['country_code2']); ?>.gif" title="<?php echo html_encode($player_data_0['country_name']); ?>" />
+        <img alt="<?php echo html_encode($player_data_0['country_code2']); ?>" src="../../images/flags/<?php echo html_encode(strtolower((string) $player_data_0['country_code2'])); ?>.gif" title="<?php echo html_encode($player_data_0['country_name']); ?>" />
     </TD>
     <?php endif; ?>
     <TD WIDTH="100%" style="vertical-align: top; text-align: left"<?php if ($GLOBALS['settings']['display']['no_country_flags']) echo 'COLSPAN="2"'; ?>>
@@ -1537,7 +1551,7 @@ function drawGamesList()
     <TR CLASS="<?php print "$cell_class"?>" onMouseOver="this.className='rowHighlight';" onMouseOut="this.className='<?php print "$cell_class"?>';" >
     <TD style="border-right-width: 0; "><?php print $count;?></TD>
     <TD style="text-align: left; border-left-width: 0;">
-    <A CLASS="tooltip" TITLE="<?php print "$time_start, $map"?>" HREF="gamestat.php?gameID=<?php print $gID."&amp;config=$GLOBALS[config]";?>">
+    <A CLASS="tooltip" TITLE="<?php print html_encode("$time_start, $map")?>" HREF="gamestat.php?gameID=<?php print $gID."&amp;config=$GLOBALS[config]";?>">
     <?php
       print substr($time_start,5,5).", ".processColors(html_encode($map),0,$GLOBALS['settings']['display']['max_char_length_small']);
     ?>
@@ -1590,7 +1604,7 @@ function drawWeaponStats()
   
   $count=0;
   //htmlprint_r($gmatrixtotal);
-  foreach($gweapon as $weapon => $val)
+  foreach($gweapon ?? [] as $weapon => $val)
   {
       $count++;
       if ($count%2 == 1)
