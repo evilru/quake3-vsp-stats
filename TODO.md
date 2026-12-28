@@ -7,9 +7,6 @@ Inbox: findings without a ticket yet. Remove an entry once it has an issue.
 - **Secrets in the environment.** `DB_PASSWORD` and `VSP_WEB_PASSWORD` are plain environment variables and visible via
   `docker inspect`. MariaDB supports `MARIADB_PASSWORD_FILE`; the app reads `$_ENV`, so it needs a `_FILE` fallback
   (or Docker secrets) first.
-- **`sed` rewrites the config at build time.** The `Dockerfile` patches `cfg-default.php`, `settings.php`,
-  `password.inc.php` and the exclude list with ~25 `sed` lines. If a line in the config changes the `sed` silently stops
-  matching and the build stays green. Make the config read `getenv()` directly instead.
 - **Two processes in one container** (Apache and the import loop under supervisor). Works, but health checks and
   restarts affect both. Option: second container (same image, `command: docker/import-loop.sh`) and drop supervisor.
 - **Unpinned image.** `docker-compose.yml` uses `evilru/quake3-vsp-stats:latest`; the workflow could also push a
