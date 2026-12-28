@@ -37,7 +37,7 @@ class ImportCliTest extends TestCase
 
     private function query(string $sql): array
     {
-        exec('mysql -N vsp -e ' . escapeshellarg($sql) . ' 2>&1', $rows, $rc);
+        exec('mysql -N --delimiter=// vsp -e ' . escapeshellarg($sql) . ' 2>&1', $rows, $rc);
         $this->assertSame(0, $rc, implode("\n", $rows));
         return $rows;
     }
