@@ -77,8 +77,18 @@ pulling `latest`, because Apache now listens on port 8080 inside the container.
   `docker compose exec -T db mariadb-dump -u <user> -p<password> <database> > vsp.sql`, and load it into the new one with
   `docker compose exec -T db mariadb -u <user> -p<password> <database> < vsp.sql`.
 * **Database port:** 3306 is no longer published.
-* **Log file:** the container is not root any more. The mounted `games.log` must be readable for everyone
-  (`chmod o+r games.log`).
+* **Log file:** the container is not root any more and needs read access to the mounted `games.log`. The log contains
+  player IPs and GUIDs, so do not make it readable for everyone. Keep it at `0640` and give the _web_ service its numeric
+  group (`stat -c %g games.log`):
+
+  ```yaml
+  web:
+    group_add: ["27960"]
+    volumes:
+      - ./games.log:/vsp/games.log:ro
+  ```
+
+* **Tables:** the first import converts existing MyISAM tables to InnoDB. Dump the database first.
 
 ### VSP configuration
 
