@@ -21,7 +21,7 @@ The maintainer tells you which mode the session is in, Interview or Work. If it 
 ## Invariants
 System properties that hold at all times. Invariants or ADRs found along the way are added here as a minimal ADR: one line plus the reason.
 - Target is PHP 8.5; no 7.4 workarounds. Existing version gates stay.
-- Legacy code stays unchanged (no refactoring).
+- The source is ours to change: it is readable since #18, so fix it where the fault is. Pin current behavior with a test first, no rewrites beyond the issue. No new build-time patching of source files; the existing `sed` lines go with #56.
 - The app sets no error reporting; the server decides (`docker/vsp.ini`).
 - The web container is unprivileged (www-data, Apache on 8080, read-only root fs).
 - Tests assert observable behavior, not implementation details.
